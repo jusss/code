@@ -1095,7 +1095,6 @@ textarea.input{ min-height:150px; resize:vertical; line-height:1.55; }
 
         var activeSet = getActivePromptSet();
         var promptText = activeSet ? activeSet.text : '';
-        var effectiveContent = promptText ? promptText + '\n\n' + message : message;
 
         uploadAttachedFiles().then(function (uploadedOk) {
             if (!uploadedOk) return;                       // keep text + attachments so the user can retry
@@ -1111,10 +1110,10 @@ textarea.input{ min-height:150px; resize:vertical; line-height:1.55; }
             jumpToBottom();   // the user just sent: always follow the new answer
 
             var fd = new FormData();
-            // The active prompt goes into `content` as well: async-llm-relay.py accepts the
-            // `prompt` field but only routes `content` into the answer pipeline, so this keeps
-            // the prompt-set feature functional server-side as-is.
-            fd.append('content', effectiveContent);
+            // The prompt set is sent only as the `prompt` field: async-llm-relay-v3.py turns it
+            // into the system message (get_answer -> sys_prompt), so the user message must stay
+            // exactly what the user typed or the prompt is duplicated and persisted into history.
+            fd.append('content', message);
             fd.append('prompt', promptText);
             fd.append('conversation_id', currentConversationId);
 
