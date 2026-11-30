@@ -88,10 +88,10 @@ from fastapi import FastAPI, Request, Response, Header, Depends, HTTPException
 
 # Configuration: map port -> MCP server command
 MCP_SERVERS = {
-    8000: {
-        "name": "ddg-search",
-        "command": ["uvx", "duckduckgo-mcp-server"],
-    },
+    # 8000: {
+        # "name": "ddg-search",
+        # "command": ["uvx", "duckduckgo-mcp-server"],
+    # },
     8001: {
         "name": "get-weather",
         "command": ["uvx", "weather-forecast-server"],
@@ -113,6 +113,15 @@ MCP_SERVERS = {
         "command": ["npx", "-y", "@modelcontextprotocol/server-memory"],
         "env":{"MEMORY_FILE_PATH": "/dev/shm/memory.json"}
     },
+   8000: {
+        "name":"web-search",
+        "command":["npx", "-y", "open-websearch@latest"],
+        "env": {
+        "MODE": "stdio",
+        "DEFAULT_SEARCH_ENGINE": "duckduckgo",
+        "ALLOWED_SEARCH_ENGINES": "duckduckgo,brave"
+        }
+    }
 }
 
 # Default workers per server (can be overridden via --workers)
