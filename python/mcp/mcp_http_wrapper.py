@@ -132,7 +132,8 @@ MCP_SERVERS = {
     # pip3 install -U ddgs[mcp]
     8001:{
         "name":"ddgs-search",
-        "command":["ddgs", "mcp"]
+        # "command":["ddgs", "mcp"]
+        "command":["env", "PYTHONPATH=/root/ddgs", "/root/.venv/bin/python3", "-m", "ddgs.cli", "mcp"]
     }
 }
 
