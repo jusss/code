@@ -92,40 +92,52 @@ MCP_SERVERS = {
         # "name": "ddg-search",
         # "command": ["uvx", "duckduckgo-mcp-server"],
     # },
-    8001: {
-        "name": "get-weather",
-        "command": ["uvx", "weather-forecast-server"],
-    },
-    8006: {
-        "name": "sequential-thinking",
-        "command": ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking"],
-    },
-    8007: {
-        "name": "12306-mcp",
-        "command": ["npx", "-y", "12306-mcp"],
-    },
-    8008: {
-        "name": "context7",
-        "command": ["npx", "-y", "@upstash/context7-mcp"],
-    },
-    8009: {
-        "name": "server-memory",
-        "command": ["npx", "-y", "@modelcontextprotocol/server-memory"],
-        "env":{"MEMORY_FILE_PATH": "/dev/shm/memory.json"}
-    },
-   8000: {
+    # 8001: {
+        # "name": "get-weather",
+        # "command": ["uvx", "weather-forecast-server"],
+    # },
+    # 8006: {
+        # "name": "sequential-thinking",
+        # "command": ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking"],
+    # },
+    # 8007: {
+        # "name": "12306-mcp",
+        # "command": ["npx", "-y", "12306-mcp"],
+    # },
+    # 8008: {
+        # "name": "context7",
+        # "command": ["npx", "-y", "@upstash/context7-mcp"],
+    # },
+    # 8009: {
+        # "name": "server-memory",
+        # "command": ["npx", "-y", "@modelcontextprotocol/server-memory"],
+        # "env":{"MEMORY_FILE_PATH": "/dev/shm/memory.json"}
+    # },
+   # 8000: {
+        # "name":"web-search",
+        # "command":["npx", "-y", "open-websearch@latest"],
+        # "env": {
+        # "MODE": "stdio",
+        # "DEFAULT_SEARCH_ENGINE": "duckduckgo",
+        # "ALLOWED_SEARCH_ENGINES": "duckduckgo,brave"
+        # }
+
+    # https://github.com/Aas-ee/open-webSearch
+    8000:{
         "name":"web-search",
-        "command":["npx", "-y", "open-websearch@latest"],
-        "env": {
-        "MODE": "stdio",
-        "DEFAULT_SEARCH_ENGINE": "duckduckgo",
-        "ALLOWED_SEARCH_ENGINES": "duckduckgo,brave"
-        }
+        "command":["env", "MODE=stdio", "DEFAULT_SEARCH_ENGINE=duckduckgo", "ALLOWED_SEARCH_ENGINES=duckduckgo,brave", "npx", "-y", "open-websearch@latest"]
+    },
+
+    # https://github.com/deedy5/ddgs
+    # pip3 install -U ddgs[mcp]
+    8001:{
+        "name":"ddgs-search",
+        "command":["ddgs", "mcp"]
     }
 }
 
 # Default workers per server (can be overridden via --workers)
-DEFAULT_WORKERS = 2
+DEFAULT_WORKERS = 1
 
 
 class MCPSession:
