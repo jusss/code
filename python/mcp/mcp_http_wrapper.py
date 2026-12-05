@@ -90,11 +90,11 @@ from fastapi import FastAPI, Request, Response, Header, Depends, HTTPException
 MCP_SERVERS = {
     # 8000: {
         # "name": "ddg-search",
-        # "command": ["uvx", "duckduckgo-mcp-server"],
+        # "command": ["uvx", "duckduckgo-mcp-server@latest"],
     # },
     # 8001: {
         # "name": "get-weather",
-        # "command": ["uvx", "weather-forecast-server"],
+        # "command": ["uvx", "weather-forecast-server@latest"],
     # },
     # 8006: {
         # "name": "sequential-thinking",
@@ -125,7 +125,12 @@ MCP_SERVERS = {
     # https://github.com/Aas-ee/open-webSearch
     8000:{
         "name":"web-search",
-        "command":["env", "MODE=stdio", "DEFAULT_SEARCH_ENGINE=duckduckgo", "ALLOWED_SEARCH_ENGINES=duckduckgo,brave", "npx", "-y", "open-websearch@latest"]
+        "command":["env", "MODE=stdio", "DEFAULT_SEARCH_ENGINE=duckduckgo", 
+            "ALLOWED_SEARCH_ENGINES=duckduckgo,brave", 
+            "MCP_TOOL_FETCH_WEB_NAME=<disabled>", "MCP_TOOL_FETCH_GITHUB_NAME=<disabled>",
+            "MCP_TOOL_FETCH_LINUXDO_NAME=<disabled>","MCP_TOOL_FETCH_CSDN_NAME=<disabled>" ,
+            "MCP_TOOL_FETCH_JUEJIN_NAME=<disabled>", 
+            "npx", "-y", "open-websearch@latest"]
     },
 
     # https://github.com/deedy5/ddgs
@@ -134,6 +139,11 @@ MCP_SERVERS = {
         "name":"ddgs-search",
         # "command":["ddgs", "mcp"]
         "command":["env", "PYTHONPATH=/root/ddgs", "/root/.venv/bin/python3", "-m", "ddgs.cli", "mcp"]
+    },
+
+    8002:{
+        "name":"ddg-search",
+        "command":["env", "PYTHONPATH=/root/ddg", "/root/.venv/bin/python3", "-m", "duckduckgo-mcp-server"]
     }
 }
 

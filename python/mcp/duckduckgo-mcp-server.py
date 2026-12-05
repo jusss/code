@@ -212,22 +212,22 @@ searcher = DuckDuckGoSearcher()
 fetcher = WebContentFetcher()
 
 
-@mcp.tool()
-async def search(query: str, ctx: Context, max_results: int = 10) -> str:
-    """
-    Search DuckDuckGo and return formatted results.
+# @mcp.tool()
+# async def search(query: str, ctx: Context, max_results: int = 10) -> str:
+    # """
+    # Search DuckDuckGo and return formatted results.
 
-    Args:
-        query: The search query string
-        max_results: Maximum number of results to return (default: 10)
-        ctx: MCP context for logging
-    """
-    try:
-        results = await searcher.search(query, ctx, max_results)
-        return searcher.format_results_for_llm(results)
-    except Exception as e:
-        traceback.print_exc(file=sys.stderr)
-        return f"An error occurred while searching: {str(e)}"
+    # Args:
+        # query: The search query string
+        # max_results: Maximum number of results to return (default: 10)
+        # ctx: MCP context for logging
+    # """
+    # try:
+        # results = await searcher.search(query, ctx, max_results)
+        # return searcher.format_results_for_llm(results)
+    # except Exception as e:
+        # traceback.print_exc(file=sys.stderr)
+        # return f"An error occurred while searching: {str(e)}"
 
 
 @mcp.tool()
@@ -243,8 +243,8 @@ async def fetch_content(url: str, ctx: Context) -> str:
 
 
 def main():
-    #mcp.run()
-    mcp.run(transport="http", host="0.0.0.0", port=8000)
+    mcp.run()
+    # mcp.run(transport="http", host="0.0.0.0", port=8000)
 
 
 if __name__ == "__main__":
