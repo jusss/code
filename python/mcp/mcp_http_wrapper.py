@@ -122,7 +122,7 @@ MCP_SERVERS = {
         # "ALLOWED_SEARCH_ENGINES": "duckduckgo,brave"
         # }
 
-    # https://github.com/Aas-ee/open-webSearch
+    # https://github.com/Aas-ee/open-webSearch, disable fetch, too many error, only search
     8000:{
         "name":"web-search",
         "command":["env", "MODE=stdio", "DEFAULT_SEARCH_ENGINE=duckduckgo", 
@@ -133,7 +133,7 @@ MCP_SERVERS = {
             "npx", "-y", "open-websearch@latest"]
     },
 
-    # https://github.com/deedy5/ddgs
+    # https://github.com/deedy5/ddgs, should block bing and other Chinese search engine, only search
     # pip3 install -U ddgs[mcp]
     8001:{
         "name":"ddgs-search",
@@ -141,6 +141,7 @@ MCP_SERVERS = {
         "command":["env", "PYTHONPATH=/root/ddgs", "/root/.venv/bin/python3", "-m", "ddgs.cli", "mcp"]
     },
 
+    # https://github.com/nickclyde/duckduckgo-mcp-server, disable search, only fetch
     8002:{
         "name":"ddg-search",
         "command":["env", "PYTHONPATH=/root/ddg", "/root/.venv/bin/python3", "-m", "duckduckgo-mcp-server"]
