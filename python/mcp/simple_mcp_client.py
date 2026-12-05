@@ -8,6 +8,12 @@ class MCPHTTPClient:
         self.session_id = None
         # Extra HTTP headers from config, e.g. {"Authorization": "Bearer <token>"}
         self.extra_headers = headers or {}
+        # Protocol handling: start with the legacy initialize handshake and
+        # fall back to the stateless 2026-07-28+ protocol if the server
+        # rejects it.
+        self.protocol_version = "2024-11-05"
+        self.stateless = False
+        self.server_info = None
         
     def _parse_sse_response(self, response_text: str):
         events = []
@@ -29,12 +35,22 @@ class MCPHTTPClient:
     def _make_request(self, method, params = None, notification = False):
         request_data = {"jsonrpc": "2.0", "method": method}
 
+        if self.stateless:
+            # 2026-07-28+ stateless protocol: no initialize handshake and no
+            # session id; per-request metadata travels inside params._meta.
+            params = dict(params or {})
+            meta = dict(params.get("_meta") or {})
+            meta.setdefault("io.modelcontextprotocol/protocolVersion", self.protocol_version)
+            meta.setdefault("io.modelcontextprotocol/clientCapabilities", {"tools": {}})
+            params["_meta"] = meta
+
         if params:
             request_data["params"] = params
 
         if not notification:
             request_data["id"] = str(uuid.uuid4())
-            request_data["session_id"] = self.session_id
+            if not self.stateless:
+                request_data["session_id"] = self.session_id
 
         headers = {
             "Content-Type": "application/json",
@@ -88,11 +104,47 @@ class MCPHTTPClient:
                     except json.JSONDecodeError:
                         raise Exception(f"Invalid response format. Content-Type: {content_type}, Response: {response.text}")
             else:
+                # JSON-RPC errors may also come back with a non-200 status
+                try:
+                    parsed = response.json()
+                except Exception:
+                    parsed = None
+                if isinstance(parsed, dict) and "error" in parsed:
+                    return parsed
                 raise Exception(f"HTTP {response.status_code}: {response.text}")
 
         except requests.exceptions.RequestException as e:
             raise Exception(f"Request failed: {str(e)}")
     
+    @staticmethod
+    def _version_key(version):
+        try:
+            return tuple(int(part) for part in str(version).split('.'))
+        except ValueError:
+            return (0,)
+
+    def _stateless_version(self, error):
+        """Return the stateless protocol version to use, or None.
+
+        Servers speaking the 2026-07-28 (stateless) revision reject the
+        initialize handshake with JSON-RPC error -32022 and advertise the
+        versions they support in error.data.supported.
+        """
+        if not isinstance(error, dict) or error.get("code") != -32022:
+            return None
+        data = error.get("data") or {}
+        supported = data.get("supported") or []
+        message = (error.get("message") or "").lower()
+        stateless = [v for v in supported if self._version_key(v) >= (2026, 7, 28)]
+        if stateless or "handshake is not accepted" in message:
+            return max(stateless, key=self._version_key) if stateless else "2026-07-28"
+        return None
+
+    def _enable_stateless(self, version):
+        self.stateless = True
+        self.protocol_version = version
+        self.session_id = None
+
     def initialize(self):
         params = {
             "protocolVersion": "2024-11-05",
@@ -111,13 +163,28 @@ class MCPHTTPClient:
         if response and "result" in response:
             # Extract session ID from response if available
             result = response["result"]
+            self.protocol_version = result.get("protocolVersion", self.protocol_version)
+            self.server_info = result.get("serverInfo")
             
             # Send initialized notification
             self._make_request("notifications/initialized", {}, notification=True)
             
             return result
-        else:
-            raise Exception("Failed to initialize MCP session")
+
+        error = (response or {}).get("error")
+        stateless_version = self._stateless_version(error)
+        if stateless_version:
+            # Server requires the stateless protocol: skip the handshake and
+            # synthesize an equivalent result so callers can proceed.
+            self._enable_stateless(stateless_version)
+            return {
+                "protocolVersion": stateless_version,
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "stateless-mcp-server", "version": "unknown"},
+                "stateless": True,
+            }
+
+        raise Exception(f"Failed to initialize MCP session: {error or 'empty response'}")
     
     def list_tools(self):
         response = self._make_request("tools/list")
@@ -125,7 +192,8 @@ class MCPHTTPClient:
         if response and "result" in response:
             return response["result"]
         else:
-            raise Exception("Failed to list tools")
+            error = (response or {}).get("error")
+            raise Exception(f"Failed to list tools: {error or 'empty response'}")
     
     def call_tool(self, tool_name, arguments):
         params = {
@@ -138,10 +206,11 @@ class MCPHTTPClient:
         if response and "result" in response:
             return response["result"]
         else:
-            raise Exception(f"Failed to call tool {tool_name}")
+            error = (response or {}).get("error")
+            raise Exception(f"Failed to call tool {tool_name}: {error or 'empty response'}")
 
 def main():
-    client = MCPHTTPClient("http://172.233.90.118:8000/mcp")
+    client = MCPHTTPClient("http://1/mcp")
     
     try:
         print("Initializing MCP session...")
