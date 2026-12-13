@@ -1,7 +1,7 @@
 def write_file(path, content):
     try:
         p = input(f"\nedit {path}, y or n?: ")
-        if p != "y":
+        if p == "n":
             print(f"edit is aborted by user")
             return f"stop, I changed my mind to change {path}, DO NOT CHANGE ANTHING"
 
