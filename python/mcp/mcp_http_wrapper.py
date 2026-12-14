@@ -176,6 +176,8 @@ class MCPStdioProxy:
         self._init_lock=asyncio.Lock()
         self._init_response=None
         self._initialized_notified=False
+        self._ready = False
+        self._handshaking = False
 
     async def start(self):
         """Start the stdio server process."""
@@ -191,6 +193,43 @@ class MCPStdioProxy:
         
     def _is_alive(self):
         return self.process is not None and self.process.returncode is None
+
+    async def _handshake(self):
+        """Replay the MCP handshake on a freshly (re)started stdio server.
+
+        A respawned process has never seen `initialize`, so every request on it
+        fails with -32602 "Invalid request parameters" until a client sends a
+        new handshake. Clients mid-session never do, so the proxy does it here.
+        """
+        if self._handshaking:
+            return
+        self._handshaking = True
+        try:
+            message = {
+                "jsonrpc": "2.0",
+                "id": str(uuid.uuid4()),
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "mcp-http-wrapper", "version": "1.0.0"},
+                },
+            }
+            self._init_response = await self.send_request(message)
+            await self.send_request({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            self._initialized_notified = True
+            self._ready = True
+            print(f"[{self.name}] Replayed MCP handshake on new stdio process")
+        finally:
+            self._handshaking = False
+
+    async def ensure_initialized(self):
+        """Guarantee the stdio server has completed a handshake at least once."""
+        if not self._ready:
+            async with self._init_lock:
+                if not self._ready:
+                    await self._handshake()
+
     async def _ensure_alive(self):
         if self._is_alive():
             return
@@ -205,10 +244,11 @@ class MCPStdioProxy:
         self.process=None
         self._init_response=None
         self._initialized_notified=False
+        self._ready=False
         for sses in self.sessions.values():
             sses.initialized=False
         await self.start()
-        
+        await self._handshake()
         
 
     async def stop(self):
@@ -413,8 +453,10 @@ def create_app(server_config: dict) -> FastAPI:
                 session.client_info = body.get("params", {}).get("clientInfo")
                 session.initialized = False
                 async with proxy._init_lock:
+                    await proxy._ensure_alive()
                     if proxy._init_response is None:
                         proxy._init_response=await proxy.send_request(body)
+                        proxy._ready = True
                     response=dict(proxy._init_response)
                     if 'id' in body:
                         response['id']=body['id']
@@ -435,6 +477,18 @@ def create_app(server_config: dict) -> FastAPI:
                 )
 
             response = await proxy.send_request(body)
+
+            # A live-but-never-initialized server rejects everything with the
+            # -32602 init gate. Handshake once and retry instead of surfacing it.
+            err = response.get("error") if isinstance(response, dict) else None
+            if (
+                isinstance(err, dict)
+                and err.get("code") == -32602
+                and err.get("data") == ""
+                and not proxy._ready
+            ):
+                await proxy.ensure_initialized()
+                response = await proxy.send_request(body)
 
             use_sse = accept and "text/event-stream" in accept
             headers = {"Mcp-Session-Id": session.session_id}
